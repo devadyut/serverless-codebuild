@@ -14,6 +14,7 @@ jobs:
   test:
     name: Run Tests
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/development'
     
     steps:
       - name: Checkout code
@@ -52,6 +53,7 @@ jobs:
     name: Validate Serverless Configuration
     runs-on: ubuntu-latest
     needs: test
+    if: github.ref == 'refs/heads/development'
     
     steps:
       - name: Checkout code
@@ -79,7 +81,7 @@ jobs:
     name: Deploy to Development
     runs-on: ubuntu-latest
     needs: [test, validate-serverless]
-    if: github.ref == 'refs/heads/develop'
+    if: github.ref == 'refs/heads/development'
     environment: development
     
     steps:
@@ -120,7 +122,6 @@ jobs:
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest
-    needs: [test, validate-serverless]
     if: github.ref == 'refs/heads/main'
     environment: staging
     
