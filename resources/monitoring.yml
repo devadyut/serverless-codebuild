@@ -1,0 +1,36 @@
+# Basic CloudWatch Logging Resources for MVP
+# Simplified monitoring - logging only, no dashboards or alarms
+
+# CloudWatch Log Groups with proper retention for debugging
+BuildRequestLogGroup:
+  Type: AWS::Logs::LogGroup
+  Properties:
+    LogGroupName: /aws/lambda/${self:service}-${self:provider.stage}-buildRequest
+    RetentionInDays: ${self:custom.config.${self:provider.stage}.logRetentionDays, 14}
+    Tags:
+      - Key: Service
+        Value: ${self:service}
+      - Key: Stage
+        Value: ${self:provider.stage}
+
+QueueProcessorLogGroup:
+  Type: AWS::Logs::LogGroup
+  Properties:
+    LogGroupName: /aws/lambda/${self:service}-${self:provider.stage}-queueProcessor
+    RetentionInDays: ${self:custom.config.${self:provider.stage}.logRetentionDays, 14}
+    Tags:
+      - Key: Service
+        Value: ${self:service}
+      - Key: Stage
+        Value: ${self:provider.stage}
+
+WebhookHandlerLogGroup:
+  Type: AWS::Logs::LogGroup
+  Properties:
+    LogGroupName: /aws/lambda/${self:service}-${self:provider.stage}-webhookHandler
+    RetentionInDays: ${self:custom.config.${self:provider.stage}.logRetentionDays, 14}
+    Tags:
+      - Key: Service
+        Value: ${self:service}
+      - Key: Stage
+        Value: ${self:provider.stage}

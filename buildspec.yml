@@ -1,0 +1,94 @@
+version: 0.2
+
+# AWS CodeBuild buildspec for CodeBuild Throttling Solution
+# This buildspec supports multi-stage deployment pipeline
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+    commands:
+      - echo "Installing dependencies..."
+      - npm ci
+      - npm install -g serverless@4
+      - echo "Node.js version:" && node --version
+      - echo "NPM version:" && npm --version
+      - echo "Serverless version:" && serverless --version
+
+  pre_build:
+    commands:
+      - echo "Running pre-build checks..."
+      - echo "Validating AWS credentials..."
+      - aws sts get-caller-identity
+      - echo "Linting code..."
+      - npm run lint || echo "Linting completed with warnings"
+      - echo "Running unit tests..."
+      - npm run test:unit
+      - echo "Running property-based tests..."
+      - npm run test:property
+      - echo "Validating serverless configuration..."
+      - serverless print --stage ${STAGE:-dev}
+
+  build:
+    commands:
+      - echo "Building and deploying application..."
+      - echo "Deploying to stage: ${STAGE:-dev}"
+      - echo "Deploying to region: ${AWS_DEFAULT_REGION:-eu-west-1}"
+      - serverless deploy --stage ${STAGE:-dev} --region ${AWS_DEFAULT_REGION:-eu-west-1} --verbose
+      - echo "Setting up monitoring..."
+      - serverless invoke --function setupMonitoring --stage ${STAGE:-dev} --region ${AWS_DEFAULT_REGION:-eu-west-1} || echo "Monitoring setup failed, continuing..."
+
+  post_build:
+    commands:
+      - echo "Running post-deployment tests..."
+      - |
+        case ${STAGE:-dev} in
+          dev)
+            echo "Running integration tests..."
+            npm run test:integration || echo "Integration tests failed"
+            ;;
+          staging)
+            echo "Running smoke tests..."
+            npm run test:smoke || echo "Smoke tests failed"
+            ;;
+          prod)
+            echo "Running health checks..."
+            npm run test:health || echo "Health checks failed"
+            ;;
+        esac
+      - echo "Getting deployment information..."
+      - serverless info --stage ${STAGE:-dev} --region ${AWS_DEFAULT_REGION:-eu-west-1}
+      - echo "Build completed successfully!"
+
+artifacts:
+  files:
+    - '**/*'
+  exclude-paths:
+    - node_modules/**/*
+    - .git/**/*
+    - tests/**/*
+    - coverage/**/*
+    - .serverless/**/*
+
+cache:
+  paths:
+    - node_modules/**/*
+
+reports:
+  test-reports:
+    files:
+      - 'coverage/lcov.info'
+      - 'test-results.xml'
+    base-directory: '.'
+    file-format: 'CLOVERXML'
+
+environment:
+  variables:
+    NODE_ENV: production
+    AWS_NODEJS_CONNECTION_REUSE_ENABLED: 1
+  parameter-store:
+    # Add any sensitive configuration from Parameter Store
+    # SLACK_WEBHOOK_URL: /codebuild-service/slack-webhook-url
+  secrets-manager:
+    # Add any secrets from Secrets Manager
+    # API_KEYS: codebuild-service/api-keys

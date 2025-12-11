@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "title": "Build Request Schema",
+  "description": "Schema for validating CodeBuild request payloads",
+  "required": ["projectName"],
+  "properties": {
+    "projectName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9\\-_]{0,254}$",
+      "description": "Name of the CodeBuild project"
+    },
+    "sourceVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Source version (branch, tag, or commit SHA)"
+    },
+    "environmentVariables": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Environment variables for the build"
+    },
+    "buildspec": {
+      "type": "string",
+      "description": "Buildspec override content"
+    },
+    "timeoutInMinutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 480,
+      "description": "Build timeout in minutes"
+    },
+    "queuedTimeoutInMinutes": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 480,
+      "description": "Queued timeout in minutes"
+    },
+    "strategy": {
+      "type": "string",
+      "enum": ["immediate", "queued"],
+      "default": "queued",
+      "description": "Processing strategy for the build request"
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 5,
+      "description": "Priority level for queued builds (1=highest, 10=lowest)"
+    },
+    "correlationId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9\\-_]{1,128}$",
+      "description": "Optional correlation ID for tracking"
+    }
+  },
+  "additionalProperties": false
+}
