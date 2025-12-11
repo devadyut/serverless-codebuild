@@ -1,5 +1,6 @@
 # EventBridge Resources
-BuildEventBus:
+Resources:
+  BuildEventBus:
   Type: AWS::Events::EventBus
   Properties:
     Name: ${self:service}-events-${self:provider.stage}
@@ -9,26 +10,26 @@ BuildEventBus:
       - Key: Stage
         Value: ${self:provider.stage}
 
-# EventBridge Rules for routing events
-BuildCompleteRule:
-  Type: AWS::Events::Rule
-  Properties:
-    Name: ${self:service}-build-complete-${self:provider.stage}
-    Description: "Route build completion events to webhook handler"
-    EventBusName: !Ref BuildEventBus
-    EventPattern:
-      source: ["codebuild.throttling.solution"]
-      detail-type: ["Build Complete", "Build Failed", "Build Stopped"]
-    State: ENABLED
-    Targets:
-      - Arn: !GetAtt WebhookHandlerLambdaFunction.Arn
-        Id: "WebhookHandlerTarget"
+  # EventBridge Rules for routing events
+  BuildCompleteRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: ${self:service}-build-complete-${self:provider.stage}
+      Description: "Route build completion events to webhook handler"
+      EventBusName: !Ref BuildEventBus
+      EventPattern:
+        source: ["codebuild.throttling.solution"]
+        detail-type: ["Build Complete", "Build Failed", "Build Stopped"]
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt WebhookHandlerLambdaFunction.Arn
+          Id: "WebhookHandlerTarget"
 
-# Lambda permission for EventBridge to invoke webhook handler
-WebhookHandlerEventBridgePermission:
-  Type: AWS::Lambda::Permission
-  Properties:
-    FunctionName: !Ref WebhookHandlerLambdaFunction
-    Action: lambda:InvokeFunction
-    Principal: events.amazonaws.com
-    SourceArn: !GetAtt BuildCompleteRule.Arn
+  # Lambda permission for EventBridge to invoke webhook handler
+  WebhookHandlerEventBridgePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref WebhookHandlerLambdaFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt BuildCompleteRule.Arn

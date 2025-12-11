@@ -1,5 +1,6 @@
 # IAM Role and Policy Resources
-CodeBuildThrottlingServiceRole:
+Resources:
+  CodeBuildThrottlingServiceRole:
   Type: AWS::IAM::Role
   Properties:
     RoleName: ${self:service}-execution-role-${self:provider.stage}

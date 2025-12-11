@@ -1,5 +1,6 @@
 # SQS Queue Resources
-BuildQueue:
+Resources:
+  BuildQueue:
   Type: AWS::SQS::Queue
   Properties:
     QueueName: ${self:service}-build-queue-${self:provider.stage}
@@ -14,13 +15,13 @@ BuildQueue:
       - Key: Stage
         Value: ${self:provider.stage}
 
-BuildDeadLetterQueue:
-  Type: AWS::SQS::Queue
-  Properties:
-    QueueName: ${self:service}-build-dlq-${self:provider.stage}
-    MessageRetentionPeriod: 1209600  # 14 days
-    Tags:
-      - Key: Service
-        Value: ${self:service}
-      - Key: Stage
-        Value: ${self:provider.stage}
+  BuildDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: ${self:service}-build-dlq-${self:provider.stage}
+      MessageRetentionPeriod: 1209600  # 14 days
+      Tags:
+        - Key: Service
+          Value: ${self:service}
+        - Key: Stage
+          Value: ${self:provider.stage}
