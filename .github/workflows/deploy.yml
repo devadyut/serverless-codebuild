@@ -1,14 +1,10 @@
-name: Deploy CodeBuild Throttling Solution
+name: Deploy CodeBuild Serverless Solution
 
 on:
   push:
     branches:
       - main
-      - develop
-  pull_request:
-    branches:
-      - main
-      - develop
+      - development
 
 env:
   NODE_VERSION: '22'
