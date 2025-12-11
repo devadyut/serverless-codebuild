@@ -106,12 +106,6 @@ custom:
       rateLimitPerMinute: 200
       logLevel: warn
       logRetentionDays: 30
-    staging:
-      maxRetryAttempts: 4
-      maxConcurrentBuilds: 10
-      rateLimitPerMinute: 100
-      logLevel: info
-      logRetentionDays: 14
 
 functions:
   buildRequest:
