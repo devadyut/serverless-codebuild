@@ -11,82 +11,75 @@ This solution provides two complementary approaches:
 
 ### System Architecture Flow
 
-```mermaid
-graph TB
-    subgraph "GitHub"
-        GH[GitHub Repository]
-        GA[GitHub Actions]
-    end
-    
-    subgraph "AWS Cloud"
-        subgraph "API Layer"
-            AGW[API Gateway<br/>Custom Domain]
-            BR[Build Request Handler<br/>Lambda]
-        end
-        
-        subgraph "Queue Processing"
-            SQS[SQS Build Queue]
-            DLQ[Dead Letter Queue]
-            QP[Queue Processor<br/>Lambda]
-        end
-        
-        subgraph "CodeBuild Integration"
-            CB[AWS CodeBuild]
-        end
-        
-        subgraph "Event Processing"
-            EB[EventBridge<br/>Custom Bus]
-            WH[Webhook Handler<br/>Lambda]
-        end
-        
-        subgraph "Storage & Monitoring"
-            DDB1[DynamoDB<br/>Build Tracking]
-            DDB2[DynamoDB<br/>Local Events]
-            DDB3[DynamoDB<br/>Failed Events]
-            CW[CloudWatch<br/>Logs & Metrics]
-        end
-    end
-    
-    %% Request Flow
-    GH -->|1. Trigger Build| AGW
-    AGW -->|2. Route Request| BR
-    BR -->|3a. Immediate Retry<br/>(Low Load)| CB
-    BR -->|3b. Queue Request<br/>(High Load)| SQS
-    SQS -->|4. Process Batch| QP
-    QP -->|5. Execute Build| CB
-    
-    %% Response Flow
-    CB -->|6. Build Complete/Failed| EB
-    EB -->|7. Route Event| WH
-    WH -->|8. Notify Status| GA
-    
-    %% Error Handling
-    SQS -.->|Max Retries| DLQ
-    
-    %% Data Storage
-    BR --> DDB1
-    QP --> DDB1
-    WH --> DDB2
-    BR --> DDB3
-    QP --> DDB3
-    
-    %% Monitoring
-    BR --> CW
-    QP --> CW
-    WH --> CW
-    
-    %% Styling
-    classDef github fill:#f9f9f9,stroke:#333,stroke-width:2px
-    classDef aws fill:#ff9900,stroke:#333,stroke-width:2px,color:#fff
-    classDef lambda fill:#ff9900,stroke:#333,stroke-width:2px,color:#fff
-    classDef storage fill:#3498db,stroke:#333,stroke-width:2px,color:#fff
-    classDef queue fill:#e74c3c,stroke:#333,stroke-width:2px,color:#fff
-    
-    class GH,GA github
-    class AGW,CB,EB aws
-    class BR,QP,WH lambda
-    class DDB1,DDB2,DDB3,CW storage
-    class SQS,DLQ queue
+```
+┌─────────────────┐    ┌──────────────────────────────────────────────────────────────┐
+│     GitHub      │    │                        AWS Cloud                             │
+│                 │    │                                                              │
+│  ┌─────────────┐│    │  ┌─────────────────┐    ┌─────────────────────────────────┐ │
+│  │ Repository  ││────┼─→│   API Gateway   │───→│    Build Request Handler        │ │
+│  └─────────────┘│    │  │ (Custom Domain) │    │         (Lambda)                │ │
+│                 │    │  └─────────────────┘    └─────────────┬───────────────────┘ │
+│  ┌─────────────┐│    │                                       │                     │
+│  │GitHub Actions││←───┼───────────────────────────────────────┼─────────────────────┤
+│  └─────────────┘│    │                                       ▼                     │
+└─────────────────┘    │                          ┌─────────────────────┐           │
+                       │                          │    Smart Routing    │           │
+                       │                          └─────────┬───────────┘           │
+                       │                                    │                       │
+                       │                    ┌───────────────┼───────────────┐       │
+                       │                    ▼               ▼               ▼       │
+                       │         ┌─────────────────┐ ┌─────────────┐ ┌─────────────┐│
+                       │         │ Immediate Retry │ │ SQS Queue   │ │AWS CodeBuild││
+                       │         │  (Low Load)     │ │(High Load)  │ │             ││
+                       │         └─────────┬───────┘ └──────┬──────┘ └──────┬──────┘│
+                       │                   │                │               │       │
+                       │                   └────────────────┼───────────────┘       │
+                       │                                    ▼                       │
+                       │                          ┌─────────────────┐               │
+                       │                          │ Queue Processor │               │
+                       │                          │    (Lambda)     │               │
+                       │                          └─────────┬───────┘               │
+                       │                                    │                       │
+                       │                                    ▼                       │
+                       │                          ┌─────────────────┐               │
+                       │                          │ AWS CodeBuild   │               │
+                       │                          │   Execution     │               │
+                       │                          └─────────┬───────┘               │
+                       │                                    │                       │
+                       │                                    ▼                       │
+                       │                          ┌─────────────────┐               │
+                       │                          │   EventBridge   │               │
+                       │                          │  (Custom Bus)   │               │
+                       │                          └─────────┬───────┘               │
+                       │                                    │                       │
+                       │                                    ▼                       │
+                       │                          ┌─────────────────┐               │
+                       │                          │ Webhook Handler │               │
+                       │                          │    (Lambda)     │               │
+                       │                          └─────────────────┘               │
+                       │                                                            │
+                       │  ┌─────────────────────────────────────────────────────┐   │
+                       │  │              Storage & Monitoring                   │   │
+                       │  │                                                     │   │
+                       │  │  • DynamoDB - Build Tracking                       │   │
+                       │  │  • DynamoDB - Local Events                         │   │
+                       │  │  • DynamoDB - Failed Events                        │   │
+                       │  │  • CloudWatch - Logs & Metrics                     │   │
+                       │  │  • SQS Dead Letter Queue                           │   │
+                       │  └─────────────────────────────────────────────────────┘   │
+                       └──────────────────────────────────────────────────────────────┘
+
+Request Flow:
+1. GitHub Repository → API Gateway (Trigger Build)
+2. API Gateway → Build Request Handler Lambda (Route Request)
+3. Build Request Handler → Smart Routing Decision:
+   3a. Low Load → Direct CodeBuild execution with retry
+   3b. High Load → SQS Queue for rate limiting
+4. SQS Queue → Queue Processor Lambda (Process Batch)
+5. Queue Processor → AWS CodeBuild (Execute Build)
+6. AWS CodeBuild → EventBridge (Build Complete/Failed)
+7. EventBridge → Webhook Handler Lambda (Route Event)
+8. Webhook Handler → GitHub Actions (Notify Status)
 ```
 
 ### Flow Description
