@@ -9,6 +9,108 @@ This solution provides two complementary approaches:
 1. **Immediate Retry Solution**: Exponential backoff retry logic for handling throttling responses
 2. **Strategic Queue Solution**: SQS-based event-driven architecture to control API request rates
 
+### System Architecture Flow
+
+```mermaid
+graph TB
+    subgraph "GitHub"
+        GH[GitHub Repository]
+        GA[GitHub Actions]
+    end
+    
+    subgraph "AWS Cloud"
+        subgraph "API Layer"
+            AGW[API Gateway<br/>Custom Domain]
+            BR[Build Request Handler<br/>Lambda]
+        end
+        
+        subgraph "Queue Processing"
+            SQS[SQS Build Queue]
+            DLQ[Dead Letter Queue]
+            QP[Queue Processor<br/>Lambda]
+        end
+        
+        subgraph "CodeBuild Integration"
+            CB[AWS CodeBuild]
+        end
+        
+        subgraph "Event Processing"
+            EB[EventBridge<br/>Custom Bus]
+            WH[Webhook Handler<br/>Lambda]
+        end
+        
+        subgraph "Storage & Monitoring"
+            DDB1[DynamoDB<br/>Build Tracking]
+            DDB2[DynamoDB<br/>Local Events]
+            DDB3[DynamoDB<br/>Failed Events]
+            CW[CloudWatch<br/>Logs & Metrics]
+        end
+    end
+    
+    %% Request Flow
+    GH -->|1. Trigger Build| AGW
+    AGW -->|2. Route Request| BR
+    BR -->|3a. Immediate Retry<br/>(Low Load)| CB
+    BR -->|3b. Queue Request<br/>(High Load)| SQS
+    SQS -->|4. Process Batch| QP
+    QP -->|5. Execute Build| CB
+    
+    %% Response Flow
+    CB -->|6. Build Complete/Failed| EB
+    EB -->|7. Route Event| WH
+    WH -->|8. Notify Status| GA
+    
+    %% Error Handling
+    SQS -.->|Max Retries| DLQ
+    
+    %% Data Storage
+    BR --> DDB1
+    QP --> DDB1
+    WH --> DDB2
+    BR --> DDB3
+    QP --> DDB3
+    
+    %% Monitoring
+    BR --> CW
+    QP --> CW
+    WH --> CW
+    
+    %% Styling
+    classDef github fill:#f9f9f9,stroke:#333,stroke-width:2px
+    classDef aws fill:#ff9900,stroke:#333,stroke-width:2px,color:#fff
+    classDef lambda fill:#ff9900,stroke:#333,stroke-width:2px,color:#fff
+    classDef storage fill:#3498db,stroke:#333,stroke-width:2px,color:#fff
+    classDef queue fill:#e74c3c,stroke:#333,stroke-width:2px,color:#fff
+    
+    class GH,GA github
+    class AGW,CB,EB aws
+    class BR,QP,WH lambda
+    class DDB1,DDB2,DDB3,CW storage
+    class SQS,DLQ queue
+```
+
+### Flow Description
+
+1. **GitHub Trigger**: GitHub repository triggers a build request via webhook or API call
+2. **API Gateway**: Routes the request to the Build Request Handler Lambda
+3. **Smart Routing**: 
+   - **Low Load**: Direct execution with exponential backoff retry
+   - **High Load**: Queue the request in SQS for rate-limited processing
+4. **Queue Processing**: SQS triggers the Queue Processor Lambda in batches
+5. **CodeBuild Execution**: Lambda functions call AWS CodeBuild API with throttling protection
+6. **Event Notification**: CodeBuild completion triggers EventBridge custom event
+7. **Webhook Delivery**: EventBridge routes to Webhook Handler Lambda
+8. **GitHub Notification**: Webhook Handler notifies GitHub Actions of build status
+
+### Key Components
+
+- **API Gateway**: Custom domain with CORS support for external integrations
+- **Lambda Functions**: Three specialized handlers for different responsibilities
+- **SQS Queues**: Primary queue with dead letter queue for failed messages
+- **EventBridge**: Custom event bus for decoupled event processing
+- **DynamoDB**: Three tables for build tracking, event storage, and failure analysis
+- **CloudWatch**: Comprehensive logging and monitoring across all components
+
 ## Project Structure
 
 ```
